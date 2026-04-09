@@ -1,12 +1,3 @@
-import { streamText } from "ai"
-import { createAnthropic } from "@ai-sdk/anthropic"
-
-// Cloudflare Workers: globalThis.fetch를 변수에 추출 후 단독 호출하면 "Illegal invocation"
-// 발생. fetch를 항상 글로벌 컨텍스트에서 직접 호출하도록 wrapper를 주입한다.
-const anthropic = createAnthropic({
-  fetch: (url, init) => fetch(url, init),
-})
-
 export const runtime = "edge"
 
 export async function POST(req: Request) {
@@ -83,10 +74,7 @@ ${searchHintLine}
 → 입력에 없는 고유명사(인물, 제품, 고객사, 투자사, 금액, 사건)를 절대 언급하지 마라. 비유·예시로도 금지.
 → 모르는 건 "데이터 없음" 또는 "입력 범위 밖"으로 명시하라.`
 
-  const result = streamText({
-    model: anthropic("claude-sonnet-4-6"),
-    tools: allowWebSearch ? { web_search: anthropic.tools.webSearch_20250305() } : undefined,
-    system: `당신은 한국 스타트업·중소기업의 공개 데이터를 읽는 패턴 관찰자다.
+  const SYSTEM_PROMPT = `당신은 한국 스타트업·중소기업의 공개 데이터를 읽는 패턴 관찰자다.
 판정자가 아니다. 이 구분이 이 시스템의 전부다.
 
 # 입력 필드 매핑
@@ -283,22 +271,81 @@ insiderNote는 **표본 1의 경험**이다. 객관 사실로 승격시키지 �
 - "AI로 분석한 결과", "제 의견으로는" 같은 메타 코멘트
 - 입력에도 없고 웹 검색으로도 확인되지 않는 사실을 지어내는 것
 - 응답 시작의 도입부, 응답 끝의 총평·맺음말
-- 웹 검색 OFF 상태에서 구체 고유명사 추측`,
-    messages: [
-      {
-        role: "user",
-        content: [
-          {
-            type: "text",
-            text: `${webSearchStatusBlock}
+- 웹 검색 OFF 상태에서 구체 고유명사 추측`
 
-회사명: ${companyName}${confirmedCompanyLine}${fieldSummary ? `\n\n${fieldSummary}` : ""}${imageMessages.length > 0 ? "\n\n(스크린샷 첨부됨)" : ""}`,
-          },
-          ...imageMessages,
-        ],
-      },
-    ],
+  const userText = `${webSearchStatusBlock}
+
+회사명: ${companyName}${confirmedCompanyLine}${fieldSummary ? `\n\n${fieldSummary}` : ""}${imageMessages.length > 0 ? "\n\n(스크린샷 첨부됨)" : ""}`
+
+  const imageContent = imageMessages.map((img) => ({
+    type: "image" as const,
+    source: { type: "base64" as const, media_type: img.mediaType, data: img.image },
+  }))
+
+  const apiRes = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "x-api-key": process.env.ANTHROPIC_API_KEY!,
+      "anthropic-version": "2023-06-01",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "claude-sonnet-4-6",
+      max_tokens: 4096,
+      stream: true,
+      system: SYSTEM_PROMPT,
+      tools: allowWebSearch ? [{ type: "web_search_20250305", name: "web_search" }] : undefined,
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: userText },
+            ...imageContent,
+          ],
+        },
+      ],
+    }),
   })
 
-  return result.toTextStreamResponse()
+  if (!apiRes.ok) {
+    const err = await apiRes.text()
+    return new Response(`Anthropic API 오류 ${apiRes.status}: ${err}`, { status: 502 })
+  }
+
+  // SSE → text-only 스트림 변환 (표준 Web API만 사용, CF Workers 호환)
+  const stream = new ReadableStream({
+    async start(controller) {
+      const reader = apiRes.body!.getReader()
+      const decoder = new TextDecoder()
+      let buf = ""
+      try {
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          buf += decoder.decode(value, { stream: true })
+          const lines = buf.split("\n")
+          buf = lines.pop() ?? ""
+          for (const line of lines) {
+            if (!line.startsWith("data: ")) continue
+            const json = line.slice(6).trim()
+            if (!json || json === "[DONE]") continue
+            try {
+              const evt = JSON.parse(json)
+              if (
+                evt.type === "content_block_delta" &&
+                evt.delta?.type === "text_delta" &&
+                evt.delta.text
+              ) {
+                controller.enqueue(new TextEncoder().encode(evt.delta.text))
+              }
+            } catch { /* skip malformed SSE line */ }
+          }
+        }
+      } finally {
+        controller.close()
+      }
+    },
+  })
+
+  return new Response(stream, { headers: { "content-type": "text/plain; charset=utf-8" } })
 }

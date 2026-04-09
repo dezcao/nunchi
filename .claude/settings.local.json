@@ -10,7 +10,12 @@
       "Bash(xargs grep:*)",
       "Bash(grep -rn \"mimeType\" node_modules/.pnpm/ai*/node_modules/ai/dist/index.d.ts)",
       "Bash(grep:*)",
-      "Bash(npx tsc:*)"
+      "Bash(npx tsc:*)",
+      "Bash(find /c/dev/nunchi/node_modules/.pnpm/@ai-sdk+provider-utils*/dist -type f -name \"*.ts\" -o -name \"*.js\")",
+      "Bash(ls:*)",
+      "Bash(find:*)",
+      "Bash(xargs wc:*)",
+      "Bash(xargs -I {} sh -c 'echo \"=== {} ===\" && grep -n \"const.*{.*}.*=\" {} | grep -v \"entries\\\\|keys\\\\|values\\\\|split\"')"
     ]
   }
 }
