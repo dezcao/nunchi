@@ -1,5 +1,11 @@
 import { streamText } from "ai"
-import { anthropic } from "@ai-sdk/anthropic"
+import { createAnthropic } from "@ai-sdk/anthropic"
+
+// Cloudflare Workers: globalThis.fetch를 변수에 추출 후 단독 호출하면 "Illegal invocation"
+// 발생. fetch를 항상 글로벌 컨텍스트에서 직접 호출하도록 wrapper를 주입한다.
+const anthropic = createAnthropic({
+  fetch: (url, init) => fetch(url, init),
+})
 
 export const runtime = "edge"
 

@@ -1,7 +1,11 @@
 import { generateText } from "ai"
-import { anthropic } from "@ai-sdk/anthropic"
+import { createAnthropic } from "@ai-sdk/anthropic"
 
 export const runtime = "edge"
+
+const anthropic = createAnthropic({
+  fetch: (url, init) => fetch(url, init),
+})
 
 export interface Candidate {
   name: string

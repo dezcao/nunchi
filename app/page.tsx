@@ -81,8 +81,9 @@ export default function Home() {
     try {
       const res = await fetch("/api/analyze", { method: "POST", body: fd })
       if (!res.ok) {
-        const msg = await res.text()
-        setError(msg || "분석 중 오류가 발생했습니다.")
+        const body = await res.text()
+        console.error("[analyze] HTTP", res.status, res.statusText, "\n", body)
+        setError(`오류 ${res.status}: ${res.statusText || "서버 오류"}`)
         return
       }
 
@@ -97,7 +98,8 @@ export default function Home() {
         accumulated += chunk
         setResult(accumulated)
       }
-    } catch {
+    } catch (err) {
+      console.error("[analyze] 네트워크 오류", err)
       setError("네트워크 오류가 발생했습니다.")
     } finally {
       setIsPending(false)
@@ -145,8 +147,8 @@ export default function Home() {
             return
           }
           if (found.length === 1) fd.set("confirmedCompany", JSON.stringify(found[0]))
-        } catch {
-          // disambiguation 실패 시 그냥 진행
+        } catch (err) {
+          console.error("[disambiguate] 오류 — 그냥 분석 진행", err)
         } finally {
           setIsDisambiguating(false)
         }
