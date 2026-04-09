@@ -1,6 +1,8 @@
 import { streamText } from "ai"
 import { anthropic } from "@ai-sdk/anthropic"
 
+export const runtime = "edge"
+
 export async function POST(req: Request) {
   const formData = await req.formData()
 

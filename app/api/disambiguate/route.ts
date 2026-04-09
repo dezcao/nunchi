@@ -1,6 +1,8 @@
 import { generateText } from "ai"
 import { anthropic } from "@ai-sdk/anthropic"
 
+export const runtime = "edge"
+
 export interface Candidate {
   name: string
   foundedYear?: string
