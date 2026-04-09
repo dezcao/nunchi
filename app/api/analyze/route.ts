@@ -24,7 +24,10 @@ export async function POST(req: Request) {
   for (const [, value] of formData.entries()) {
     if (value instanceof File && value.type.startsWith("image/")) {
       const buffer = await value.arrayBuffer()
-      const base64 = Buffer.from(buffer).toString("base64")
+      const bytes = new Uint8Array(buffer)
+      let binary = ""
+      for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i])
+      const base64 = btoa(binary)
       imageMessages.push({ type: "image", image: base64, mediaType: value.type })
     }
   }
