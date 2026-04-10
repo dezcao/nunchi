@@ -4,7 +4,7 @@ import { decodeSessionToken, getTokenFromCookieHeader } from "@/lib/auth"
 
 const PUBLIC_PATHS = ["/login", "/api/auth/login", "/api/auth/logout"]
 
-export async function proxy(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
   if (PUBLIC_PATHS.some((p) => pathname === p)) {
