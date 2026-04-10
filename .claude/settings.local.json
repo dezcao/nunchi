@@ -15,7 +15,9 @@
       "Bash(ls:*)",
       "Bash(find:*)",
       "Bash(xargs wc:*)",
-      "Bash(xargs -I {} sh -c 'echo \"=== {} ===\" && grep -n \"const.*{.*}.*=\" {} | grep -v \"entries\\\\|keys\\\\|values\\\\|split\"')"
+      "Bash(xargs -I {} sh -c 'echo \"=== {} ===\" && grep -n \"const.*{.*}.*=\" {} | grep -v \"entries\\\\|keys\\\\|values\\\\|split\"')",
+      "Bash(wc:*)",
+      "Bash(pnpm build:*)"
     ]
   }
 }

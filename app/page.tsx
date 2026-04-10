@@ -34,6 +34,11 @@ type Candidate = {
   description?: string
 }
 
+async function logout() {
+  await fetch("/api/auth/logout", { method: "POST" })
+  window.location.href = "/login"
+}
+
 export default function Home() {
   const formRef = useRef<HTMLFormElement>(null)
   const pendingFdRef = useRef<FormData | null>(null)
@@ -190,6 +195,9 @@ export default function Home() {
             >
               다시 분석
             </Button>
+            <Button variant="ghost" size="sm" onClick={logout}>
+              로그아웃
+            </Button>
           </div>
         </header>
 
@@ -318,6 +326,9 @@ export default function Home() {
             </label>
             <Button type="submit" disabled={isPending} size="sm">
               진단 시작
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={logout}>
+              로그아웃
             </Button>
           </div>
         </div>
