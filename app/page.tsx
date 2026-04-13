@@ -306,12 +306,17 @@ export default function Home() {
       onSubmit={handleSubmit}
       className="flex h-screen flex-col bg-zinc-50 dark:bg-black overflow-hidden"
     >
-      <header className="shrink-0 border-b border-zinc-200 bg-white px-6 py-3 dark:border-zinc-800 dark:bg-zinc-950">
-        <div className="flex items-center justify-between">
-          <div>
+      <header className="shrink-0 border-b border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950 sm:px-6">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          {/* 브랜드 행: 모바일에서 Nunchi + 로그아웃 양끝 배치 */}
+          <div className="flex items-center justify-between sm:block">
             <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Nunchi</span>
-            <span className="ml-3 text-xs text-zinc-400">비상장 스타트업·중소기업을 위한 관찰 도구</span>
+            <span className="hidden sm:inline ml-3 text-xs text-zinc-400">비상장 스타트업·중소기업을 위한 관찰 도구</span>
+            <Button type="button" variant="ghost" size="sm" onClick={logout} className="sm:hidden">
+              로그아웃
+            </Button>
           </div>
+          {/* 액션 행: AI 웹 검색 + 진단 시작 (+ 데스크톱 로그아웃) */}
           <div className="flex items-center gap-3">
             <label className="flex cursor-pointer select-none items-center gap-1.5 text-xs text-zinc-500">
               <input
@@ -327,7 +332,7 @@ export default function Home() {
             <Button type="submit" disabled={isPending} size="sm">
               진단 시작
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={logout}>
+            <Button type="button" variant="ghost" size="sm" onClick={logout} className="hidden sm:inline-flex">
               로그아웃
             </Button>
           </div>
