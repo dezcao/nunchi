@@ -86,9 +86,14 @@ export default function Home() {
     try {
       const res = await fetch("/api/analyze", { method: "POST", body: fd })
       if (!res.ok) {
-        const body = await res.text()
-        console.error("[analyze] HTTP", res.status, res.statusText, "\n", body)
-        setError(`오류 ${res.status}: ${res.statusText || "서버 오류"}`)
+        const bodyText = await res.text().catch(() => "")
+        console.error("[analyze] HTTP", res.status, bodyText)
+        try {
+          const body = JSON.parse(bodyText) as { message?: string }
+          setError(body.message || `오류 ${res.status}: 서버 오류`)
+        } catch {
+          setError(bodyText || `오류 ${res.status}: 서버 오류`)
+        }
         return
       }
 
@@ -96,12 +101,19 @@ export default function Home() {
       const decoder = new TextDecoder()
       let accumulated = ""
 
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        const chunk = decoder.decode(value, { stream: true })
-        accumulated += chunk
-        setResult(accumulated)
+      try {
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          const chunk = decoder.decode(value, { stream: true })
+          accumulated += chunk
+          if (!accumulated.startsWith("__ERROR__")) setResult(accumulated)
+        }
+      } catch (streamErr) {
+        console.error("[analyze] 스트림 읽기 오류", streamErr)
+        setResult(null)
+        setError("분석 중 연결이 끊겼습니다. 잠시 후 다시 시도해 주세요.")
+        return
       }
 
       if (accumulated.startsWith("__ERROR__")) {

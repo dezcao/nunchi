@@ -302,27 +302,45 @@ insiderNote는 **표본 1의 경험**이다. 객관 사실로 승격시키지 �
     maxOutputTokens: 16000,
   })
 
-  // plain text stream — 프론트엔드가 raw text chunk를 그대로 누적하므로
-  // toDataStreamResponse() 대신 textStream을 직접 ReadableStream으로 변환
+  // 첫 번째 청크를 먼저 await해서 billing/auth 에러를 스트림 시작 전에 잡는다.
+  // ai-sdk는 에러 발생 시 내부 스트림을 닫아버려서 catch 블록의 enqueue가
+  // 클라이언트에 전달되지 않는 문제가 있으므로, 에러는 HTTP 상태코드로 전달한다.
+  const textStreamIter = result.textStream[Symbol.asyncIterator]()
+  let firstChunk: IteratorResult<string>
+
+  try {
+    firstChunk = await textStreamIter.next()
+  } catch (err: unknown) {
+    const statusCode = (err as { statusCode?: number })?.statusCode
+    const message = (err as Error)?.message ?? ""
+    const isBilling = statusCode === 402
+      || /credit|billing|quota|insufficient|payment/i.test(message)
+    console.error("[analyze] AI 호출 오류", statusCode, message)
+    return new Response(
+      JSON.stringify({
+        type: isBilling ? "billing" : "server",
+        message: isBilling
+          ? "API 크레딧이 부족합니다. Anthropic Plans & Billing에서 충전해 주세요."
+          : (message || "서버 오류가 발생했습니다."),
+      }),
+      { status: isBilling ? 402 : 500, headers: { "content-type": "application/json" } }
+    )
+  }
+
   const encoder = new TextEncoder()
   const stream = new ReadableStream({
     async start(controller) {
       try {
-        for await (const chunk of result.textStream) {
-          controller.enqueue(encoder.encode(chunk))
+        if (!firstChunk.done && firstChunk.value) {
+          controller.enqueue(encoder.encode(firstChunk.value))
         }
-      } catch (err: unknown) {
-        const statusCode = (err as { statusCode?: number })?.statusCode
-        const message = (err as Error)?.message ?? ""
-        const isBilling = statusCode === 402
-          || /credit|billing|quota|insufficient|payment/i.test(message)
-        const userMessage = isBilling
-          ? "API 크레딧이 부족합니다. Anthropic Plans & Billing에서 충전해 주세요."
-          : (message || "서버 오류가 발생했습니다.")
-        controller.enqueue(encoder.encode(
-          `__ERROR__${JSON.stringify({ type: isBilling ? "billing" : "server", message: userMessage })}`
-        ))
-        console.error("[analyze] 스트림 오류", statusCode, message)
+        let next = await textStreamIter.next()
+        while (!next.done) {
+          if (next.value) controller.enqueue(encoder.encode(next.value))
+          next = await textStreamIter.next()
+        }
+      } catch (err) {
+        console.error("[analyze] 스트림 중간 오류", err)
       } finally {
         controller.close()
       }
