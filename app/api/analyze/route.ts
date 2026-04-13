@@ -299,7 +299,7 @@ insiderNote는 **표본 1의 경험**이다. 객관 사실로 승격시키지 �
     tools: allowWebSearch
       ? { web_search: anthropic.tools.webSearch_20250305({}) }
       : undefined,
-    maxOutputTokens: 4096,
+    maxOutputTokens: 16000,
   })
 
   // plain text stream — 프론트엔드가 raw text chunk를 그대로 누적하므로
