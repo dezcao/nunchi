@@ -1,5 +1,8 @@
 export const runtime = "edge"
 
+import { streamText } from "ai"
+import { anthropic } from "@ai-sdk/anthropic"
+
 export async function POST(req: Request) {
   const formData = await req.formData()
 
@@ -153,9 +156,9 @@ user 메시지 맨 앞의 [시스템 상태] 블록을 먼저 읽고 그 분기�
 
 ## 매출·영업이익 발산 (매출↑ + 영업이익↓↓)
 (a) 공격적 투자/인건비 선행 집행, (b) 저마진 외주·리셀 비중 확대, (c) 단발성 대형 프로젝트 후 원가 인식, (d) 매출 인식 방식 변경.
-초기 스타트업(특히 SaaS·바이오)에서는 투자금 기반의 '의도된 적자'가 정상 경로일 수 있다. 
-fundingRound, fundingAmount, lastFundingYear가 입력되어 있다면 이를 활용해 
-'의도된 적자' 가설과 '자본잠식 접근' 가설을 가르라. 특히 lastFundingYear가 2년 이상 
+초기 스타트업(특히 SaaS·바이오)에서는 투자금 기반의 '의도된 적자'가 정상 경로일 수 있다.
+fundingRound, fundingAmount, lastFundingYear가 입력되어 있다면 이를 활용해
+'의도된 적자' 가설과 '자본잠식 접근' 가설을 가르라. 특히 lastFundingYear가 2년 이상
 지났고 누적 투자금 대비 영업손실이 크다면 런웨이 소진 가능성을 추가 확인 포인트로 제시하라.
 입력이 비어 있다면 "최근 투자 라운드와 런웨이"를 추가 확인 포인트로 유지하라.
 → 교차: 직원 수 증가폭, 신입연봉, 리셀 여부.
@@ -277,73 +280,37 @@ insiderNote는 **표본 1의 경험**이다. 객관 사실로 승격시키지 �
 
 회사명: ${companyName}${confirmedCompanyLine}${fieldSummary ? `\n\n${fieldSummary}` : ""}${imageMessages.length > 0 ? "\n\n(스크린샷 첨부됨)" : ""}`
 
-  const imageContent = imageMessages.map((img) => ({
-    type: "image" as const,
-    source: { type: "base64" as const, media_type: img.mediaType, data: img.image },
-  }))
-
-  const apiRes = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "x-api-key": process.env.ANTHROPIC_API_KEY!,
-      "anthropic-version": "2023-06-01",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "claude-sonnet-4-6",
-      max_tokens: 4096,
-      stream: true,
-      system: SYSTEM_PROMPT,
-      tools: allowWebSearch ? [{ type: "web_search_20250305", name: "web_search" }] : undefined,
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: userText },
-            ...imageContent,
-          ],
-        },
-      ],
-    }),
+  const result = streamText({
+    model: anthropic("claude-sonnet-4-6"),
+    system: SYSTEM_PROMPT,
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: userText },
+          ...imageMessages.map((img) => ({
+            type: "image" as const,
+            image: img.image,
+            mimeType: img.mediaType,
+          })),
+        ],
+      },
+    ],
+    tools: allowWebSearch
+      ? { web_search: anthropic.tools.webSearch_20250305({}) }
+      : undefined,
+    maxOutputTokens: 4096,
   })
 
-  if (!apiRes.ok) {
-    const err = await apiRes.text()
-    return new Response(`Anthropic API 오류 ${apiRes.status}: ${err}`, { status: 502 })
-  }
-
-  // SSE → text-only 스트림 변환 (표준 Web API만 사용, CF Workers 호환)
+  // plain text stream — 프론트엔드가 raw text chunk를 그대로 누적하므로
+  // toDataStreamResponse() 대신 textStream을 직접 ReadableStream으로 변환
+  const encoder = new TextEncoder()
   const stream = new ReadableStream({
     async start(controller) {
-      const reader = apiRes.body!.getReader()
-      const decoder = new TextDecoder()
-      let buf = ""
-      try {
-        while (true) {
-          const { done, value } = await reader.read()
-          if (done) break
-          buf += decoder.decode(value, { stream: true })
-          const lines = buf.split("\n")
-          buf = lines.pop() ?? ""
-          for (const line of lines) {
-            if (!line.startsWith("data: ")) continue
-            const json = line.slice(6).trim()
-            if (!json || json === "[DONE]") continue
-            try {
-              const evt = JSON.parse(json)
-              if (
-                evt.type === "content_block_delta" &&
-                evt.delta?.type === "text_delta" &&
-                evt.delta.text
-              ) {
-                controller.enqueue(new TextEncoder().encode(evt.delta.text))
-              }
-            } catch { /* skip malformed SSE line */ }
-          }
-        }
-      } finally {
-        controller.close()
+      for await (const chunk of result.textStream) {
+        controller.enqueue(encoder.encode(chunk))
       }
+      controller.close()
     },
   })
 

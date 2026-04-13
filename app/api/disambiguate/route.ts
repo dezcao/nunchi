@@ -1,5 +1,8 @@
 export const runtime = "edge"
 
+import { generateText } from "ai"
+import { anthropic } from "@ai-sdk/anthropic"
+
 export interface Candidate {
   name: string
   foundedYear?: string
@@ -48,33 +51,17 @@ export async function POST(req: Request) {
   const userMessage = `회사명: ${companyName}${contextLine}\n\n위 회사명으로 한국 법인을 검색해서 JSON 배열로 반환하라.`
 
   try {
-    const apiRes = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "x-api-key": process.env.ANTHROPIC_API_KEY!,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
+    const result = await generateText({
+      model: anthropic("claude-haiku-4-5-20251001"),
+      system: SYSTEM_PROMPT,
+      messages: [{ role: "user", content: userMessage }],
+      tools: {
+        web_search: anthropic.tools.webSearch_20250305({}),
       },
-      body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
-        max_tokens: 1024,
-        system: SYSTEM_PROMPT,
-        tools: [{ type: "web_search_20250305", name: "web_search" }],
-        messages: [{ role: "user", content: userMessage }],
-      }),
+      maxOutputTokens: 1024,
     })
 
-    if (!apiRes.ok) {
-      console.error("[disambiguate] Anthropic API 오류", apiRes.status, await apiRes.text())
-      return Response.json({ candidates: [] })
-    }
-
-    const data = await apiRes.json() as { content: Array<{ type: string; text?: string }> }
-    let text = ""
-    for (const block of data.content) {
-      if (block.type === "text") text += block.text ?? ""
-    }
-
+    const text = result.text
     const jsonMatch = text.match(/\[[\s\S]*\]/)
     if (!jsonMatch) return Response.json({ candidates: [] })
 
