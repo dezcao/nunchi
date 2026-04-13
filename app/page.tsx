@@ -103,6 +103,14 @@ export default function Home() {
         accumulated += chunk
         setResult(accumulated)
       }
+
+      if (accumulated === "__BILLING_ERROR__") {
+        setResult(null)
+        setError("API 잔액이 부족합니다. Anthropic 계정을 충전해주세요.")
+      } else if (accumulated === "__SERVER_ERROR__") {
+        setResult(null)
+        setError("서버 오류가 발생했습니다.")
+      }
     } catch (err) {
       console.error("[analyze] 네트워크 오류", err)
       setError("네트워크 오류가 발생했습니다.")

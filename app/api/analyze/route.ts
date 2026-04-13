@@ -307,10 +307,22 @@ insiderNote는 **표본 1의 경험**이다. 객관 사실로 승격시키지 �
   const encoder = new TextEncoder()
   const stream = new ReadableStream({
     async start(controller) {
-      for await (const chunk of result.textStream) {
-        controller.enqueue(encoder.encode(chunk))
+      try {
+        for await (const chunk of result.textStream) {
+          controller.enqueue(encoder.encode(chunk))
+        }
+      } catch (err: unknown) {
+        const statusCode = (err as { statusCode?: number })?.statusCode
+        const message = (err as Error)?.message ?? ""
+        const isBilling = statusCode === 402
+          || /credit|billing|quota|insufficient|payment/i.test(message)
+        controller.enqueue(encoder.encode(
+          isBilling ? "__BILLING_ERROR__" : "__SERVER_ERROR__"
+        ))
+        console.error("[analyze] 스트림 오류", statusCode, message)
+      } finally {
+        controller.close()
       }
-      controller.close()
     },
   })
 
