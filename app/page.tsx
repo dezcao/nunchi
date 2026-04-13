@@ -169,7 +169,14 @@ export default function Home() {
         setError(null)
         try {
           const res = await fetch("/api/disambiguate", { method: "POST", body: fd })
-          const { candidates: found } = await res.json() as { candidates: Candidate[] }
+          const body = await res.json() as { candidates: Candidate[]; error?: string; message?: string }
+          if (!res.ok) {
+            setIsDisambiguating(false)
+            setError(body.message || `오류 ${res.status}: 서버 오류`)
+            setDismissed(false)
+            return
+          }
+          const found = body.candidates
           if (found.length > 1) {
             pendingFdRef.current = fd
             setCandidates(found)

@@ -299,7 +299,7 @@ insiderNote는 **표본 1의 경험**이다. 객관 사실로 승격시키지 �
     tools: allowWebSearch
       ? { web_search: anthropic.tools.webSearch_20250305({}) }
       : undefined,
-    maxOutputTokens: 16000,
+    maxOutputTokens: 10000,
   })
 
   // 첫 번째 청크를 먼저 await해서 billing/auth 에러를 스트림 시작 전에 잡는다.

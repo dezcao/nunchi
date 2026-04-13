@@ -58,7 +58,7 @@ export async function POST(req: Request) {
       tools: {
         web_search: anthropic.tools.webSearch_20250305({}),
       },
-      maxOutputTokens: 1024,
+      maxOutputTokens: 4096,
     })
 
     const text = result.text
@@ -67,8 +67,15 @@ export async function POST(req: Request) {
 
     const candidates: Candidate[] = JSON.parse(jsonMatch[0])
     return Response.json({ candidates })
-  } catch (err) {
-    console.error("[disambiguate] 예외", err)
-    return Response.json({ candidates: [] })
+  } catch (err: unknown) {
+    const statusCode = (err as { statusCode?: number })?.statusCode
+    const message = (err as Error)?.message ?? ""
+    const isBilling = statusCode === 402
+      || /credit|billing|quota|insufficient|payment/i.test(message)
+    console.error("[disambiguate] 예외", statusCode, message)
+    return Response.json(
+      { candidates: [], error: isBilling ? "billing" : "server", message },
+      { status: isBilling ? 402 : 500 }
+    )
   }
 }
