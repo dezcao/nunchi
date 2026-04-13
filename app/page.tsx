@@ -104,12 +104,17 @@ export default function Home() {
         setResult(accumulated)
       }
 
-      if (accumulated === "__BILLING_ERROR__") {
+      if (accumulated.startsWith("__ERROR__")) {
         setResult(null)
-        setError("API 잔액이 부족합니다. Anthropic 계정을 충전해주세요.")
-      } else if (accumulated === "__SERVER_ERROR__") {
+        try {
+          const { message } = JSON.parse(accumulated.slice("__ERROR__".length)) as { type: string; message: string }
+          setError(message || "서버 오류가 발생했습니다.")
+        } catch {
+          setError("서버 오류가 발생했습니다.")
+        }
+      } else if (!accumulated) {
         setResult(null)
-        setError("서버 오류가 발생했습니다.")
+        setError("서버에서 응답이 없었습니다. 잠시 후 다시 시도해 주세요.")
       }
     } catch (err) {
       console.error("[analyze] 네트워크 오류", err)
@@ -176,7 +181,13 @@ export default function Home() {
     return (
       <div className="flex h-screen flex-col bg-white dark:bg-zinc-950">
         <header className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-6 py-3 dark:border-zinc-800">
-          <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Nunchi</span>
+          <button
+            type="button"
+            onClick={() => { setDismissed(true); setActiveTab(TABS[0].value) }}
+            className="text-sm font-bold text-zinc-900 dark:text-zinc-100 hover:opacity-60 transition-opacity"
+          >
+            Nunchi
+          </button>
           <div className="flex items-center gap-2">
             {result && !isPending && (
               <Button
@@ -318,7 +329,13 @@ export default function Home() {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           {/* 브랜드 행: 모바일에서 Nunchi + 로그아웃 양끝 배치 */}
           <div className="flex items-center justify-between sm:block">
-            <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Nunchi</span>
+            <button
+              type="button"
+              onClick={() => setActiveTab(TABS[0].value)}
+              className="text-sm font-bold text-zinc-900 dark:text-zinc-100 hover:opacity-60 transition-opacity"
+            >
+              Nunchi
+            </button>
             <span className="hidden sm:inline ml-3 text-xs text-zinc-400">비상장 스타트업·중소기업을 위한 관찰 도구</span>
             <Button type="button" variant="ghost" size="sm" onClick={logout} className="sm:hidden">
               로그아웃

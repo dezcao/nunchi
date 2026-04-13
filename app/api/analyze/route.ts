@@ -316,8 +316,11 @@ insiderNote는 **표본 1의 경험**이다. 객관 사실로 승격시키지 �
         const message = (err as Error)?.message ?? ""
         const isBilling = statusCode === 402
           || /credit|billing|quota|insufficient|payment/i.test(message)
+        const userMessage = isBilling
+          ? "API 크레딧이 부족합니다. Anthropic Plans & Billing에서 충전해 주세요."
+          : (message || "서버 오류가 발생했습니다.")
         controller.enqueue(encoder.encode(
-          isBilling ? "__BILLING_ERROR__" : "__SERVER_ERROR__"
+          `__ERROR__${JSON.stringify({ type: isBilling ? "billing" : "server", message: userMessage })}`
         ))
         console.error("[analyze] 스트림 오류", statusCode, message)
       } finally {
